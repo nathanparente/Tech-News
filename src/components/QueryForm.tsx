@@ -1,4 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
+import {
+  clampQuizQuestionCount,
+  quizQuestionLimits,
+} from "../../shared/quiz.ts";
 import type { NewsCategory } from "../../shared/types.ts";
 
 const categories: Record<NewsCategory, string> = {
@@ -13,15 +17,31 @@ const categoryDescriptions: Record<NewsCategory, string> = {
     "Manchetes da categoria de tecnologia selecionadas pela GNews.",
 };
 
-const quantityOptions = [1, 5, 10];
+const newsQuantityOptions = [1, 5, 10];
+
+function formatNewsOption(value: number): string {
+  return `${value} ${value === 1 ? "notícia" : "notícias"}`;
+}
+
+function formatQuestionOption(value: number): string {
+  if (value === 0) return "Sem quiz";
+
+  return `${value} ${value === 1 ? "pergunta" : "perguntas"}`;
+}
 
 type QuantitySelectProps = {
+  label: string;
+  options: number[];
+  formatOption: (value: number) => string;
   value: number;
   onChange: (value: number) => void;
   disabled?: boolean;
 };
 
 function QuantitySelect({
+  label,
+  options,
+  formatOption,
   value,
   onChange,
   disabled = false,
@@ -32,7 +52,7 @@ function QuantitySelect({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const selectedIndex = Math.max(0, quantityOptions.indexOf(value));
+  const selectedIndex = Math.max(0, options.indexOf(value));
 
   useEffect(() => {
     if (!open) return;
@@ -80,7 +100,7 @@ function QuantitySelect({
       }}
     >
       <span id={`${id}-label`} className="custom-select__label">
-        Quantidade de notícias
+        {label}
       </span>
 
       <button
@@ -106,7 +126,7 @@ function QuantitySelect({
         }}
       >
         <span id={`${id}-value`}>
-          {value} {value === 1 ? "notícia" : "notícias"}
+          {formatOption(value)}
         </span>
 
         <span
@@ -124,7 +144,7 @@ function QuantitySelect({
           role="listbox"
           aria-labelledby={`${id}-label`}
         >
-          {quantityOptions.map((option, index) => (
+          {options.map((option, index) => (
             <button
               key={option}
               ref={(element) => {
@@ -141,13 +161,13 @@ function QuantitySelect({
 
                 switch (event.key) {
                   case "ArrowDown":
-                    targetIndex = (index + 1) % quantityOptions.length;
+                    targetIndex = (index + 1) % options.length;
                     break;
 
                   case "ArrowUp":
                     targetIndex =
-                      (index - 1 + quantityOptions.length) %
-                      quantityOptions.length;
+                      (index - 1 + options.length) %
+                      options.length;
                     break;
 
                   case "Home":
@@ -155,7 +175,7 @@ function QuantitySelect({
                     break;
 
                   case "End":
-                    targetIndex = quantityOptions.length - 1;
+                    targetIndex = options.length - 1;
                     break;
 
                   case "Escape":
@@ -176,9 +196,7 @@ function QuantitySelect({
                 }
               }}
             >
-              <span>
-                {option} {option === 1 ? "notícia" : "notícias"}
-              </span>
+              <span>{formatOption(option)}</span>
 
               {value === option && <span aria-hidden="true">✓</span>}
             </button>
@@ -192,20 +210,35 @@ function QuantitySelect({
 type QueryFormProps = {
   category: NewsCategory | null;
   count: number;
+  questionCount: number;
   loading: boolean;
   onCategoryChange: (category: NewsCategory) => void;
   onCountChange: (count: number) => void;
+  onQuestionCountChange: (count: number) => void;
   onSubmit: () => void;
 };
 
 export default function QueryForm({
   category,
   count,
+  questionCount,
   loading,
   onCategoryChange,
   onCountChange,
+  onQuestionCountChange,
   onSubmit,
 }: QueryFormProps) {
+  const questionLimits = quizQuestionLimits(count);
+  const questionOptions = [
+    0,
+    ...Array.from(
+      { length: questionLimits.max - questionLimits.min + 1 },
+      (_, offset) => questionLimits.min + offset,
+    ),
+  ];
+  const selectedQuestionCount =
+    questionCount === 0 ? 0 : clampQuizQuestionCount(questionCount, count);
+
   return (
     <form
       className="settings-form"
@@ -253,10 +286,34 @@ export default function QueryForm({
           <legend className="sr-only">Quantidade de notícias</legend>
 
           <QuantitySelect
+            label="Quantidade de notícias"
+            options={newsQuantityOptions}
+            formatOption={formatNewsOption}
             value={count}
             onChange={onCountChange}
             disabled={loading}
           />
+        </fieldset>
+      )}
+
+      {category && (
+        <fieldset className="form-fieldset" disabled={loading}>
+          <legend className="sr-only">Quantidade de perguntas do quiz</legend>
+
+          <QuantitySelect
+            label="Quantidade de perguntas do quiz"
+            options={questionOptions}
+            formatOption={formatQuestionOption}
+            value={selectedQuestionCount}
+            onChange={onQuestionCountChange}
+            disabled={loading}
+          />
+
+          {selectedQuestionCount === 0 && (
+            <p className="form-note">
+              Apenas as notícias serão geradas; você ainda pode montar o quiz depois.
+            </p>
+          )}
         </fieldset>
       )}
 

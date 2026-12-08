@@ -41,8 +41,31 @@ export type NewsStreamDone = {
   failed: number;
 };
 
+export type NewsStreamStage = {
+  stage: "quiz";
+};
+
+export type NewsStreamQuiz = {
+  questions: QuizQuestion[];
+};
+
+export type NewsStreamQuizError = {
+  message: string;
+};
+
 export type NewsStreamEvent =
   | { event: "meta"; data: NewsStreamMeta }
   | { event: "item"; data: News }
   | { event: "item-error"; data: ItemError }
+  | { event: "stage"; data: NewsStreamStage }
+  | { event: "quiz"; data: NewsStreamQuiz }
+  | { event: "quiz-error"; data: NewsStreamQuizError }
   | { event: "done"; data: NewsStreamDone };
+
+export type QuizQuestion = {
+  prompt: string;
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+  sourceId: string;
+  evidence: string;
+};
